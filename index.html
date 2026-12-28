@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1b1e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Galaxy</title>
+<style>
+:root{--bg:#0d1b1e;--cell:#1d363b;--line:#35565c;--ray:#2f5a60;--txt:#f0e9d8;--dim:#9db3b1;--amber:#ffb347;--red:#ff5a4a}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--bg);color:var(--txt);font:17px/1.4 "Avenir Next","Segoe UI",Roboto,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+body{margin:0 auto;max-width:480px;min-height:100dvh;padding:calc(10px + env(safe-area-inset-top)) 14px calc(16px + env(safe-area-inset-bottom));touch-action:manipulation}
+header{display:flex;align-items:center;gap:12px;min-height:44px}
+h1{font-size:22px;margin:0;font-weight:700}
+#net{margin-left:auto;font-size:14px;color:var(--dim);text-align:right}
+#eye{height:6px;border-radius:3px;background:#2a1517;overflow:hidden;margin:4px 0 12px}
+#eye i{display:block;height:100%;width:22%;border-radius:3px;background:var(--red);box-shadow:0 0 14px var(--red);opacity:0}
+#eye.on i{opacity:1;animation:sweep 1.1s ease-in-out infinite alternate}
+@keyframes sweep{from{transform:translateX(0)}to{transform:translateX(355%)}}
+@media(prefers-reduced-motion:reduce){#eye.on i{animation:none;width:100%}}
+button,input{font:inherit;color:inherit}
+button{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--cell);padding:8px 14px;cursor:pointer}
+button.main{background:var(--amber);border-color:var(--amber);color:#231500;font-weight:700}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,g.c:focus-visible .b{outline:3px solid var(--txt);outline-offset:2px}
+input{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line);background:#091416;padding:8px 14px;text-transform:uppercase;letter-spacing:.15em}
+.row{display:flex;gap:8px;margin-top:10px}.row>*{flex:1}
+.stack{display:grid;gap:12px;margin-top:18px}
+p{margin:0 0 10px}.dim{color:var(--dim);font-size:15px}
+#status{min-height:50px;font-size:18px;margin:0 0 4px}
+svg{display:block;width:100%;height:auto;user-select:none;-webkit-user-select:none}
+#big g.c{cursor:pointer}
+.b{fill:var(--cell);stroke:var(--line);stroke-width:.03}
+.ray .b{fill:var(--ray)}.sel .b{stroke:var(--amber);stroke-width:.09}
+.shot .b{fill:#0a1518}.hit .b,.ship .b{fill:var(--red);stroke:var(--red)}
+.deep .b{stroke:#7fd6e0;stroke-width:.08}
+.mark .b{fill:var(--bg);stroke-dasharray:.1 .08}
+text{font-size:.46px;font-weight:700;text-anchor:middle;dominant-baseline:central;fill:var(--amber);pointer-events:none}
+.hit text{fill:#2a0500}.zero text{fill:var(--dim)}.deep:not(.shot) text{fill:#7fd6e0}
+.modes button[aria-pressed=true]{border-color:var(--amber);color:var(--amber)}
+.modes button{padding:8px 4px;font-size:15px}
+#own{display:flex;gap:14px;align-items:center;margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+#own svg{width:46%;flex:none}
+#code{font-size:26px;font-weight:700;letter-spacing:.14em;color:var(--amber)}
+details{margin-top:18px;border-top:1px solid var(--line);padding-top:4px}
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+li{margin-bottom:6px}ul{padding-left:20px;margin:0}
+</style>
+</head>
+<body>
+<header><h1>Galaxy</h1><span id="net" role="status"></span><button id="leave" hidden>Stop</button></header>
+<div id="eye"><i></i></div>
+
+<main id="home">
+  <p>Vier schepen zitten verstopt in een ronde melkweg. Vind die van je tegenspeler voor hij de jouwe vindt.</p>
+  <div class="stack">
+    <button class="main" id="host">Nieuw spel op twee gsm's</button>
+    <form id="joinf" class="row" style="margin:0"><input id="joinc" aria-label="Spelcode" placeholder="Spelcode" maxlength="6" autocomplete="off" autocapitalize="characters"><button style="flex:.6">Meedoen</button></form>
+    <p id="err" class="dim" role="alert" style="margin:0"></p>
+    <button id="solo">Oefenen tegen de computer</button>
+  </div>
+</main>
+
+<main id="game" hidden>
+  <div id="room" hidden style="margin-bottom:10px"><span class="dim">Spelcode</span> <span id="code"></span>
+    <div class="row" style="margin-top:4px"><button id="share">Stuur uitnodiging</button></div></div>
+  <p id="status" aria-live="polite"></p>
+  <svg id="big" viewBox="-4.6 -4.1 9.2 8.2" aria-label="Speelveld"></svg>
+  <div id="place"><div class="row"><button id="rand">Willekeurig</button><button class="main" id="ready">Klaar</button></div></div>
+  <div id="play">
+    <div class="row modes"><button data-m="p">Peilen</button><button data-m="d">Diepe scan</button><button data-m="m">Markeren</button></div>
+    <div class="row"><button class="main" id="fire"></button></div>
+  </div>
+  <div class="row" id="again" hidden><button class="main" id="rematch">Nog een keer</button></div>
+  <div id="own"><svg id="small" viewBox="-4.6 -4.1 9.2 8.2" aria-label="Jouw schepen"></svg><p class="dim" id="owntxt" style="margin:0"></p></div>
+</main>
+
+<details><summary>Spelregels en geluiden</summary>
+<ul class="dim">
+<li>Om de beurt kies je een punt. Je ziet daarna hoeveel schepen er in de zes richtingen vanaf dat punt liggen.</li>
+<li>Een schip achter een ander schip zie je niet. Gevonden schepen tellen nog altijd mee.</li>
+<li>Diepe scan: één keer per spel tel je de schepen op een punt én de zes punten errond samen.</li>
+<li>Markeren kost geen beurt. Duid zo punten aan die leeg moeten zijn.</li>
+<li>Wie eerst alle vier de schepen vindt, wint.</li>
+<li>Zoemer: niets te zien. Pings: het aantal schepen. Duikalarm: schip gevonden. Heen en weer zoevende scanner: alle vier gevonden.</li>
+</ul>
+<div class="row"><button data-s="miss">Mis</button><button data-s="ping">3 pings</button><button data-s="dive">Alarm</button><button data-s="scan">Scanner</button></div>
+</details>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+/* ---------- speelveld ---------- */
+const R=4,CELLS=[],AT={},DIRS=[[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,1]];
+for(let r=-R;r<=R;r++){let n=1;for(let q=-R;q<=R;q++)if(Math.abs(q+r)<=R){AT[q+","+r]=CELLS.length;CELLS.push({q,r,x:q+r/2,y:r*.87,name:"ABCDEFGHI"[r+R]+n++});}}
+const RAYS=CELLS.map(c=>DIRS.map(([a,b])=>{const l=[];for(let k=1;;k++){const i=AT[(c.q+a*k)+","+(c.r+b*k)];if(i===undefined)return l;l.push(i);}}));
+const look=(c,ships)=>RAYS[c].filter(l=>l.some(i=>ships.includes(i))).length;
+const near=(c,ships)=>[c,...RAYS[c].map(l=>l[0])].filter(i=>i!==undefined&&ships.includes(i)).length;
+const result=([c,k],ships)=>k==="d"?{n:near(c,ships)}:ships.includes(c)?{hit:true}:{n:look(c,ships)};
+const found=(shots,ships)=>shots.filter(([c,k])=>k==="p"&&ships.includes(c)).length;
+const randShips=(base=[])=>{const s=[...base];while(s.length<4){const i=Math.floor(Math.random()*CELLS.length);if(!s.includes(i))s.push(i);}return s;};
+
+/* ---------- geluid ---------- */
+let ac,out;
+function wake(){try{
+  if(!ac){if(navigator.audioSession)navigator.audioSession.type="playback";
+    ac=new(window.AudioContext||window.webkitAudioContext)();out=ac.createDynamicsCompressor();out.connect(ac.destination);}
+  if(ac.state!=="running")ac.resume();}catch(e){}}
+addEventListener("pointerdown",wake,true);addEventListener("click",wake,true);
+function tone(t,dur,type,freqs,vol,filt){
+  const o=ac.createOscillator(),g=ac.createGain();o.type=type;
+  freqs.forEach(([at,f],i)=>i?o.frequency.linearRampToValueAtTime(f,t+at):o.frequency.setValueAtTime(f,t));
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.02);g.gain.setValueAtTime(vol,t+dur*.75);g.gain.linearRampToValueAtTime(0,t+dur);
+  let n=o;if(filt){const f=ac.createBiquadFilter();f.type=filt.type;f.Q.value=filt.q||1;
+    filt.f.forEach(([at,v],i)=>i?f.frequency.linearRampToValueAtTime(v,t+at):f.frequency.setValueAtTime(v,t));o.connect(f);n=f;}
+  n.connect(g);g.connect(out);o.start(t);o.stop(t+dur+.05);}
+const SND={
+  miss(){const t=ac.currentTime+.03;[0,1.5].forEach(d=>tone(t,.65,"sawtooth",[[0,150+d],[.65,95+d]],.35,{type:"lowpass",f:[[0,900]]}));},
+  ping(n){for(let i=0;i<n;i++){const t=ac.currentTime+.03+i*.6;
+    [[0,.5],[.17,.16],[.34,.06]].forEach(([d,v])=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(1250,t+d);o.frequency.linearRampToValueAtTime(1180,t+d+.5);
+      g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(v,t+d+.008);g.gain.exponentialRampToValueAtTime(.0008,t+d+.75);o.connect(g);g.connect(out);o.start(t+d);o.stop(t+d+.8);});}},
+  dive(){for(let i=0;i<2;i++){const t=ac.currentTime+.03+i*1.05;
+    [0,4].forEach(d=>tone(t,.95,"sawtooth",[[0,170+d],[.18,300+d],[.32,470+d],[.65,460+d],[.95,190+d]],.4,{type:"bandpass",q:1.4,f:[[0,600],[.3,1300],[.95,600]]}));}},
+  scan(){for(let i=0;i<6;i++){const t=ac.currentTime+.03+i*1.0;
+    [[70,.4],[105.5,.25],[141,.15]].forEach(([f,v])=>tone(t,.96,"sawtooth",[[0,f],[.48,f*1.35],[.96,f]],v,{type:"lowpass",q:7,f:[[0,180],[.48,1500],[.96,180]]}));}}
+};
+function play(k,n){wake();if(!ac)return;try{SND[k](n);}catch(e){}}
+function sound(res,all){
+  if(!res.hit)return res.n?play("ping",res.n):play("miss");
+  play("dive");if(all)setTimeout(()=>{play("scan");},2300);
+  if(navigator.vibrate)navigator.vibrate([200,80,200]);
+}
+
+/* ---------- toestand ---------- */
+let S=null,O=null,sel=null,mode="p",note="",seen=0,full=false;
+const KEY="galaxy-spel";
+const save=()=>{try{S?localStorage.setItem(KEY,JSON.stringify({S,O})):localStorage.removeItem(KEY);}catch(e){}};
+const load=()=>{try{return JSON.parse(localStorage.getItem(KEY));}catch(e){return null;}};
+const fresh=(o)=>({game:1,ships:[],ready:false,shots:[],marks:[],prev:null,v:0,peer:null,id:Math.random().toString(36).slice(2,12),...o});
+function opp(){if(!O)return null;if(O.game===S.game)return O;
+  if(O.prev&&O.prev.game===S.game)return{...O.prev,ready:true};return null;}
+function phase(){const o=opp();if(!S.ready)return"place";if(!o||!o.ready)return"wait";
+  if(found(S.shots,o.ships)===4)return"won";if(found(o.shots,S.ships)===4)return"lost";return"play";}
+function myTurn(){const o=opp(),first=(S.game%2===1)===(S.role==="h");return first?S.shots.length<=o.shots.length:S.shots.length<o.shots.length;}
+function changed(){S.v=Math.max(S.v+1,Date.now());save();if(S.mode==="net")send();render();if(S.mode==="solo")bot();}
+
+/* ---------- netwerk: kleine MQTT-client over WebSocket ---------- */
+const BROKERS=["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt","wss://test.mosquitto.org:8081/mqtt"];
+let links=[],lastLive=0;
+const enc=new TextEncoder(),dec=new TextDecoder();
+const str=s=>{const b=enc.encode(s);return[b.length>>8,b.length&255,...b];};
+function packet(h,body){const len=[];let n=body.length;do{let d=n%128;n=n>>7;if(n)d|=128;len.push(d);}while(n);return new Uint8Array([h,...len,...body]);}
+const topic=r=>"galaxy-spel/v1/"+S.code+"/"+r;
+function link(url){
+  const L={ok:false,dead:false,wait:1500};
+  L.open=()=>{if(L.dead)return;clearTimeout(L.t);let buf=new Uint8Array(0),ws;
+    try{ws=new WebSocket(url,"mqtt");}catch(e){return;}
+    L.ws=ws;ws.binaryType="arraybuffer";
+    const kill=setTimeout(()=>{if(!L.ok)ws.close();},10000);
+    ws.onopen=()=>ws.send(packet(0x10,[...str("MQTT"),4,2,0,60,...str("gx"+Math.random().toString(36).slice(2,14))]));
+    ws.onmessage=e=>{const a=new Uint8Array(e.data),j=new Uint8Array(buf.length+a.length);j.set(buf);j.set(a,buf.length);buf=j;
+      for(;;){let p=1,len=0,m=1,d;if(buf.length<2)return;
+        do{if(p>=buf.length)return;d=buf[p++];len+=(d&127)*m;m*=128;}while(d&128);
+        if(buf.length<p+len)return;handle(buf[0],buf.slice(p,p+len));buf=buf.slice(p+len);}};
+    const handle=(h,b)=>{const t=h>>4;
+      if(t===2){if(b[1]!==0)return ws.close();L.ok=true;L.wait=1500;ws.send(packet(0x82,[0,1,...str(topic(S.role==="h"?"g":"h")),0]));L.pub();render();}
+      if(t===3){const n=(b[0]<<8)|b[1];try{receive(JSON.parse(dec.decode(b.slice(2+n))),h&1);}catch(e){}}};
+    ws.onclose=()=>{clearTimeout(kill);if(L.ws!==ws)return;L.ok=false;if(!L.dead){L.t=setTimeout(L.open,L.wait);L.wait=Math.min(L.wait*2,20000);if(S)render();}};
+  };
+  L.raw=b=>{if(L.ok&&L.ws.readyState===1)L.ws.send(b);};
+  L.pub=()=>L.raw(packet(0x31,[...str(topic(S.role)),...enc.encode(JSON.stringify(wire()))]));
+  L.open();return L;}
+const wire=()=>({v:S.v,id:S.id,peer:S.peer,game:S.game,ready:S.ready,s:S.ready?btoa(JSON.stringify(S.ships)):"",shots:S.shots,prev:S.prev&&{game:S.prev.game,s:btoa(JSON.stringify(S.prev.ships)),shots:S.prev.shots}});
+const send=()=>links.forEach(l=>l.pub());
+function connect(){links=BROKERS.map(link);}
+setInterval(()=>{if(S&&S.mode==="net"&&!full){send();links.forEach(l=>l.raw(new Uint8Array([0xc0,0])));netText();}},12000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S&&S.mode==="net")links.forEach(l=>{if(!l.ws||l.ws.readyState>1)l.open();else l.pub();});});
+const okCell=i=>Number.isInteger(i)&&i>=0&&i<CELLS.length;
+function cleanShips(s){const a=JSON.parse(atob(s));if(!Array.isArray(a)||a.length!==4||new Set(a).size!==4||!a.every(okCell))throw 0;return a;}
+function cleanShots(a){if(!Array.isArray(a)||a.length>200||!a.every(x=>Array.isArray(x)&&okCell(x[0])&&(x[1]==="p"||x[1]==="d")))throw 0;return a;}
+function receive(m,retained){
+  if(!S||S.mode!=="net"||typeof m.id!=="string"||!Number.isFinite(m.v)||!Number.isInteger(m.game))return;
+  if(S.role==="g"&&m.peer&&m.peer!==S.id){full=true;render();return;}
+  if(S.peer&&S.peer!==m.id)return;
+  const n={id:m.id,v:m.v,game:m.game,ready:!!m.ready,ships:m.ready?cleanShips(m.s):[],shots:cleanShots(m.shots),
+    prev:m.prev?{game:m.prev.game,ships:cleanShips(m.prev.s),shots:cleanShots(m.prev.shots)}:null};
+  if(!retained)lastLive=Date.now();
+  if(!S.peer){S.peer=m.id;S.v++;save();send();}
+  if(O&&O.v>=n.v){netText();return;}
+  O=n;save();announce();render();}
+function announce(){const o=opp();if(!o||!S.ready||!o.ready||o.shots.length<=seen)return;
+  seen=o.shots.length;const s=o.shots[seen-1],r=result(s,S.ships);
+  note=(S.mode==="solo"?"De computer":"Je tegenspeler")+(s[1]==="d"?" deed een diepe scan op ":" peilde ")+CELLS[s[0]].name+": "+say(r)+".";
+  sound(r,found(o.shots,S.ships)===4);}
+const say=r=>r.hit?"schip gevonden":r.n===0?"niets":r.n===1?"1 schip":r.n+" schepen";
+
+/* ---------- computer ---------- */
+let botT;
+function bot(){clearTimeout(botT);
+  if(S.ready&&O.game!==S.game){O={game:S.game,ready:true,ships:randShips(),shots:[],v:1};save();render();}
+  if(phase()!=="play"||myTurn())return;
+  botT=setTimeout(()=>{if(!S||S.mode!=="solo"||phase()!=="play"||myTurn())return;
+    const known=O.shots.map(s=>[s,result(s,S.ships)]),hits=known.filter(k=>k[1].hit).map(k=>k[0][0]);
+    const used=O.shots.map(s=>s[0]),w=new Array(CELLS.length).fill(0);
+    for(let i=0;i<4000;i++){const g=randShips(hits);if(known.every(([s,r])=>{const x=result(s,g);return!!x.hit===!!r.hit&&x.n===r.n;}))g.forEach(c=>w[c]++);}
+    let best=-1,c=0;w.forEach((x,i)=>{const y=x+Math.random();if(!used.includes(i)&&y>best){best=y;c=i;}});
+    O.shots.push([c,"p"]);save();announce();render();},3200);}
+
+/* ---------- scherm ---------- */
+function board(el,shots,ships,{own,marks=[],pick}={}){
+  const rays=pick!=null?RAYS[pick].flat():[];
+  el.innerHTML=CELLS.map((c,i)=>{const cl=["c"];let t="",lab=c.name;
+    const d=shots.find(s=>s[0]===i&&s[1]==="d"),p=shots.find(s=>s[0]===i&&s[1]==="p");
+    if(marks.includes(i))cl.push("mark");
+    if(own&&ships.includes(i)){cl.push("ship");lab+=", schip";}
+    if(d){cl.push("deep");t=result(d,ships).n;lab+=", diepe scan "+t;}
+    if(p){const r=result(p,ships);cl.push("shot");if(r.hit){cl.push("hit");t="✕";}else{t=r.n;if(!t)cl.push("zero");}lab+=", "+say(r);}
+    if(rays.includes(i))cl.push("ray");if(i===pick)cl.push("sel");
+    return`<g class="${cl.join(" ")}" data-i="${i}" ${el.id==="big"?`role="button" tabindex="0" aria-label="${lab}"`:""}><circle cx="${c.x}" cy="${c.y}" r=".5" fill="transparent"/><circle class="b" cx="${c.x}" cy="${c.y}" r=".42"/><text x="${c.x}" y="${c.y}">${t}</text></g>`;}).join("");}
+function netText(){if(!S||S.mode!=="net"){$("net").textContent=S?"Oefenspel":"";return;}
+  $("net").textContent=!links.some(l=>l.ok)?"Verbinden…":Date.now()-lastLive<40000&&lastLive?"Tegenspeler online":O?"Tegenspeler even weg":"Wacht op tegenspeler";}
+function render(){
+  $("home").hidden=!!S;$("game").hidden=!S;$("leave").hidden=!S;netText();
+  if(!S){$("eye").className="";return;}
+  const ph=phase(),o=opp(),over=ph==="won"||ph==="lost",act=ph==="play"&&myTurn();
+  $("room").hidden=S.mode!=="net"||!!S.peer;$("code").textContent=S.code||"";
+  $("place").hidden=ph!=="place";$("play").hidden=ph!=="play";$("again").hidden=!over;$("own").hidden=ph==="place"||ph==="wait";
+  $("eye").className=over?"on":"";
+  if(full){$("status").textContent="Dit spel heeft al twee spelers. Druk op Stop en maak een nieuw spel.";["place","play","again"].forEach(x=>$(x).hidden=true);board($("big"),[],[]);return;}
+  if(ph==="place"||ph==="wait"){
+    board($("big"),[],S.ships,{own:true});$("ready").disabled=S.ships.length!==4;
+    $("status").textContent=ph==="wait"?(S.peer?"Je schepen liggen klaar. Je tegenspeler is nog bezig.":"Je schepen liggen klaar. Wacht tot je tegenspeler meedoet."):S.ships.length<4?`Verstop je schepen: tik nog ${4-S.ships.length} ${S.ships.length===3?"punt":"punten"} aan.`:"Alle vier verstopt. Tik op een schip om het te verplaatsen.";return;}
+  const mine=found(S.shots,o.ships),his=found(o.shots,S.ships);
+  board($("big"),S.shots,o.ships,{marks:S.marks,pick:ph==="play"&&mode!=="m"?sel:null});
+  if(ph==="lost")o.ships.forEach(i=>$("big").children[i].classList.add("ship"));
+  board($("small"),o.shots,S.ships,{own:true});
+  $("owntxt").textContent=`Jouw schepen: ${his} van 4 gevonden. Jij vond er ${mine} van 4.`;
+  $("status").textContent=ph==="won"?"Gewonnen! Je vond alle vier de schepen.":ph==="lost"?"Verloren. Al je schepen zijn gevonden; die van de andere kleuren rood.":(note?note+" ":"")+(act?"Jij bent aan de beurt.":"De andere is aan de beurt.");
+  const used=S.shots.some(s=>s[1]==="d");
+  document.querySelectorAll("[data-m]").forEach(b=>{b.setAttribute("aria-pressed",b.dataset.m===mode);if(b.dataset.m==="d"){b.disabled=used;b.textContent=used?"Scan gebruikt":"Diepe scan";}});
+  const f=$("fire");f.disabled=!act||sel==null||mode==="m";
+  f.textContent=mode==="m"?"Tik punten aan om te markeren":!act?"Even wachten":sel==null?"Kies een punt":(mode==="d"?"Scan rond ":"Peil ")+CELLS[sel].name;
+}
+function tap(i){const ph=phase();if(full)return;
+  if(ph==="place"){const k=S.ships.indexOf(i);if(k>=0)S.ships.splice(k,1);else if(S.ships.length<4)S.ships.push(i);save();render();}
+  else if(ph==="play"){
+    if(mode==="m"){const k=S.marks.indexOf(i);k>=0?S.marks.splice(k,1):S.marks.push(i);save();}
+    else if(!S.shots.some(s=>s[0]===i&&(s[1]==="p"||mode==="d")))sel=i;
+    render();}}
+$("big").addEventListener("click",e=>{const g=e.target.closest("g.c");if(g&&S)tap(+g.dataset.i);});
+$("big").addEventListener("keydown",e=>{const g=e.target.closest("g.c");if(g&&S&&(e.key==="Enter"||e.key===" ")){e.preventDefault();const i=g.dataset.i;tap(+i);$("big").children[i].focus();}});
+$("fire").onclick=()=>{if(phase()!=="play"||!myTurn()||sel==null||mode==="m")return;
+  const o=opp(),s=[sel,mode],r=result(s,o.ships);S.shots.push(s);
+  note=(mode==="d"?"Diepe scan rond ":"")+CELLS[sel].name+": "+say(r)+".";sel=null;mode="p";
+  sound(r,found(S.shots,o.ships)===4);changed();};
+document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{mode=b.dataset.m;sel=null;render();});
+document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>play(b.dataset.s,3));
+$("rand").onclick=()=>{S.ships=randShips();save();render();};
+$("ready").onclick=()=>{if(S.ships.length!==4)return;S.ready=true;note="";changed();if(S.mode==="net"){announce();render();}};
+$("rematch").onclick=()=>{S.prev={game:S.game,ships:S.ships,shots:S.shots};S.game++;S.ships=[];S.ready=false;S.shots=[];S.marks=[];sel=null;mode="p";note="";seen=0;changed();};
+$("leave").onclick=()=>{if(!confirm("Dit spel stoppen?"))return;
+  if(S.mode==="net"){if(!full)links.forEach(l=>l.raw(packet(0x31,str(topic(S.role)))));links.forEach(l=>{l.dead=true;clearTimeout(l.t);if(l.ws)l.ws.close();});links=[];}
+  clearTimeout(botT);S=O=null;note="";sel=null;full=false;lastLive=0;save();try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}render();};
+const ABC="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+function start(o){O=null;seen=0;note="";sel=null;mode="p";full=false;lastLive=0;S=fresh(o);S.v=Date.now();save();if(S.mode==="net")connect();render();}
+$("host").onclick=()=>{const r=crypto.getRandomValues(new Uint32Array(6));start({mode:"net",role:"h",code:[...r].map(x=>ABC[x%ABC.length]).join("")});};
+$("solo").onclick=()=>{start({mode:"solo",role:"h"});O={game:0,ready:false,ships:[],shots:[]};};
+$("joinf").onsubmit=e=>{e.preventDefault();join($("joinc").value);};
+function join(c){c=c.toUpperCase().replace(/[^A-Z0-9]/g,"");if(c.length!==6){$("err").textContent="Een spelcode heeft zes tekens.";return;}$("err").textContent="";start({mode:"net",role:"g",code:c});}
+$("share").onclick=async()=>{const web=/^https?:/.test(location.protocol),url=location.href.split("#")[0]+"#"+S.code,d={title:"Galaxy",text:"Speel Galaxy met mij. Spelcode: "+S.code};if(web)d.url=url;
+  try{if(navigator.share)await navigator.share(d);else{await navigator.clipboard.writeText(d.text+(web?" "+url:""));$("share").textContent="Gekopieerd";setTimeout(()=>$("share").textContent="Stuur uitnodiging",1800);}}catch(e){if(e.name!=="AbortError")$("share").textContent="Geef de code zelf door";}};
+
+/* ---------- begin ---------- */
+function boot(){const h=location.hash.slice(1).toUpperCase(),old=load();
+  if(old&&old.S&&(!h||h===old.S.code)){S=old.S;O=old.O;const o=opp();seen=o?o.shots.length:0;if(S.mode==="net")connect();render();if(S.mode==="solo")bot();}
+  else if(/^[A-Z0-9]{6}$/.test(h))join(h);else render();}
+addEventListener("hashchange",()=>{if(location.hash.length>1&&(!S||location.hash.slice(1).toUpperCase()!==S.code))location.reload();});
+boot();
+</script>
+</body>
+</html>
