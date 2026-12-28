@@ -40,6 +40,8 @@ svg{display:block;width:100%;height:auto;user-select:none;-webkit-user-select:no
 .mark .b{fill:var(--bg);stroke-dasharray:.1 .08}
 text{font-size:.46px;font-weight:700;text-anchor:middle;dominant-baseline:central;fill:var(--amber);pointer-events:none}
 .hit text{fill:#2a0500}.zero text{fill:var(--dim)}.deep:not(.shot) text{fill:#7fd6e0}
+.lab{fill:var(--dim);font-size:.44px}.lab.on{fill:var(--amber)}
+.line{stroke:var(--amber);stroke-width:.12;pointer-events:none}
 .modes button[aria-pressed=true]{border-color:var(--amber);color:var(--amber)}
 .modes button{padding:8px 4px;font-size:15px}
 #own{display:flex;gap:14px;align-items:center;margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
@@ -68,7 +70,7 @@ li{margin-bottom:6px}ul{padding-left:20px;margin:0}
   <div id="room" hidden style="margin-bottom:10px"><span class="dim">Spelcode</span> <span id="code"></span>
     <div class="row" style="margin-top:4px"><button id="share">Stuur uitnodiging</button></div></div>
   <p id="status" aria-live="polite"></p>
-  <svg id="big" viewBox="-4.6 -4.1 9.2 8.2" aria-label="Speelveld"></svg>
+  <svg id="big" viewBox="-4.85 -4.8 10.1 8.75" aria-label="Speelveld"></svg>
   <div id="place"><div class="row"><button id="rand">Willekeurig</button><button class="main" id="ready">Klaar</button></div></div>
   <div id="play">
     <div class="row modes"><button data-m="p">Peilen</button><button data-m="d">Diepe scan</button><button data-m="m">Markeren</button></div>
@@ -81,9 +83,10 @@ li{margin-bottom:6px}ul{padding-left:20px;margin:0}
 <details><summary>Spelregels en geluiden</summary>
 <ul class="dim">
 <li>Om de beurt kies je een punt. Je ziet daarna hoeveel schepen er in de zes richtingen vanaf dat punt liggen.</li>
-<li>Een schip achter een ander schip zie je niet. Gevonden schepen tellen nog altijd mee.</li>
-<li>Diepe scan: één keer per spel tel je de schepen op een punt én de zes punten errond samen.</li>
-<li>Markeren kost geen beurt. Duid zo punten aan die leeg moeten zijn.</li>
+<li>Er zijn alleen deze zes richtingen: opzij en langs de vier schuine lijnen. Recht omhoog of omlaag is geen lijn. Tik op een punt dat je al peilde om zijn lijnen te zien.</li>
+<li>Op elke lijn zie je alleen het dichtste schip. Bij 1 kan er dus nog een schip achter liggen. Bij 0 zijn alle zes de lijnen leeg. Gevonden schepen tellen nog altijd mee.</li>
+<li>Diepe scan: één keer per spel tel je de schepen op een punt én de zes punten errond samen. Die scan zegt niets over de lijnen.</li>
+<li>Markeren kost geen beurt. Duid zo punten aan die leeg moeten zijn. Tik je op een 0, dan worden alle lege punten in één keer gemarkeerd.</li>
 <li>Wie eerst alle vier de schepen vindt, wint.</li>
 <li>Zoemer: niets te zien. Pings: het aantal schepen. Duikalarm: schip gevonden. Heen en weer zoevende scanner: alle vier gevonden.</li>
 </ul>
@@ -95,11 +98,11 @@ li{margin-bottom:6px}ul{padding-left:20px;margin:0}
 const $=id=>document.getElementById(id);
 /* ---------- speelveld ---------- */
 const R=4,CELLS=[],AT={},DIRS=[[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,1]];
-for(let r=-R;r<=R;r++){let n=1;for(let q=-R;q<=R;q++)if(Math.abs(q+r)<=R){AT[q+","+r]=CELLS.length;CELLS.push({q,r,x:q+r/2,y:r*.87,name:"ABCDEFGHI"[r+R]+n++});}}
+for(let r=-R;r<=R;r++){for(let q=-R;q<=R;q++)if(Math.abs(q+r)<=R){AT[q+","+r]=CELLS.length;CELLS.push({q,r,x:q+r/2,y:r*.87,name:"ABCDEFGHI"[q+R]+(r+R+1)});}}
 const RAYS=CELLS.map(c=>DIRS.map(([a,b])=>{const l=[];for(let k=1;;k++){const i=AT[(c.q+a*k)+","+(c.r+b*k)];if(i===undefined)return l;l.push(i);}}));
 const look=(c,ships)=>RAYS[c].filter(l=>l.some(i=>ships.includes(i))).length;
 const near=(c,ships)=>[c,...RAYS[c].map(l=>l[0])].filter(i=>i!==undefined&&ships.includes(i)).length;
-const result=([c,k],ships)=>k==="d"?{n:near(c,ships)}:ships.includes(c)?{hit:true}:{n:look(c,ships)};
+const result=([c,k],ships)=>k==="d"?{n:near(c,ships),near:true}:ships.includes(c)?{hit:true}:{n:look(c,ships)};
 const found=(shots,ships)=>shots.filter(([c,k])=>k==="p"&&ships.includes(c)).length;
 const randShips=(base=[])=>{const s=[...base];while(s.length<4){const i=Math.floor(Math.random()*CELLS.length);if(!s.includes(i))s.push(i);}return s;};
 
@@ -195,7 +198,7 @@ function announce(){const o=opp();if(!o||!S.ready||!o.ready||o.shots.length<=see
   seen=o.shots.length;const s=o.shots[seen-1],r=result(s,S.ships);
   note=(S.mode==="solo"?"De computer":"Je tegenspeler")+(s[1]==="d"?" deed een diepe scan op ":" peilde ")+CELLS[s[0]].name+": "+say(r)+".";
   sound(r,found(o.shots,S.ships)===4);}
-const say=r=>r.hit?"schip gevonden":r.n===0?"niets":r.n===1?"1 schip":r.n+" schepen";
+const say=r=>r.hit?"schip gevonden":r.n===0?"niets":(r.n===1?"1 schip":r.n+" schepen")+(r.near?" vlakbij":" in zicht");
 
 /* ---------- computer ---------- */
 let botT;
@@ -210,16 +213,19 @@ function bot(){clearTimeout(botT);
     O.shots.push([c,"p"]);save();announce();render();},3200);}
 
 /* ---------- scherm ---------- */
-function board(el,shots,ships,{own,marks=[],pick}={}){
-  const rays=pick!=null?RAYS[pick].flat():[];
-  el.innerHTML=CELLS.map((c,i)=>{const cl=["c"];let t="",lab=c.name;
+function board(el,shots,ships,{own,marks=[],pick,deep}={}){
+  const rays=pick==null?[]:deep?RAYS[pick].map(l=>l[0]).filter(i=>i!==undefined):RAYS[pick].flat(),P=CELLS[pick];
+  const lines=pick==null||deep?"":RAYS[pick].filter(l=>l.length).map(l=>{const e=CELLS[l[l.length-1]];return`<line class="line" x1="${P.x}" y1="${P.y}" x2="${e.x}" y2="${e.y}"/>`;}).join("");
+  let labs="";if(el.id==="big")for(let k=-R;k<=R;k++){const a=k<0?-5-k:-5,b=k>0?5-k:5;
+    labs+=`<text class="lab${P&&P.q===k?" on":""}" x="${k+a/2}" y="${a*.87}">${"ABCDEFGHI"[k+R]}</text><text class="lab${P&&P.r===k?" on":""}" x="${b+k/2}" y="${k*.87}">${k+R+1}</text>`;}
+  el.innerHTML=`<g>${lines}${labs}</g>`+(CELLS.map((c,i)=>{const cl=["c"];let t="",lab=c.name;
     const d=shots.find(s=>s[0]===i&&s[1]==="d"),p=shots.find(s=>s[0]===i&&s[1]==="p");
     if(marks.includes(i))cl.push("mark");
     if(own&&ships.includes(i)){cl.push("ship");lab+=", schip";}
     if(d){cl.push("deep");t=result(d,ships).n;lab+=", diepe scan "+t;}
     if(p){const r=result(p,ships);cl.push("shot");if(r.hit){cl.push("hit");t="✕";}else{t=r.n;if(!t)cl.push("zero");}lab+=", "+say(r);}
     if(rays.includes(i))cl.push("ray");if(i===pick)cl.push("sel");
-    return`<g class="${cl.join(" ")}" data-i="${i}" ${el.id==="big"?`role="button" tabindex="0" aria-label="${lab}"`:""}><circle cx="${c.x}" cy="${c.y}" r=".5" fill="transparent"/><circle class="b" cx="${c.x}" cy="${c.y}" r=".42"/><text x="${c.x}" y="${c.y}">${t}</text></g>`;}).join("");}
+    return`<g class="${cl.join(" ")}" data-i="${i}" ${el.id==="big"?`role="button" tabindex="0" aria-label="${lab}"`:""}><circle cx="${c.x}" cy="${c.y}" r=".5" fill="transparent"/><circle class="b" cx="${c.x}" cy="${c.y}" r=".42"/><text x="${c.x}" y="${c.y}">${t}</text></g>`;}).join(""));}
 function netText(){if(!S||S.mode!=="net"){$("net").textContent=S?"Oefenspel":"";return;}
   $("net").textContent=!links.some(l=>l.ok)?"Verbinden…":Date.now()-lastLive<40000&&lastLive?"Tegenspeler online":O?"Tegenspeler even weg":"Wacht op tegenspeler";}
 function render(){
@@ -234,27 +240,31 @@ function render(){
     board($("big"),[],S.ships,{own:true});$("ready").disabled=S.ships.length!==4;
     $("status").textContent=ph==="wait"?(S.peer?"Je schepen liggen klaar. Je tegenspeler is nog bezig.":"Je schepen liggen klaar. Wacht tot je tegenspeler meedoet."):S.ships.length<4?`Verstop je schepen: tik nog ${4-S.ships.length} ${S.ships.length===3?"punt":"punten"} aan.`:"Alle vier verstopt. Tik op een schip om het te verplaatsen.";return;}
   const mine=found(S.shots,o.ships),his=found(o.shots,S.ships);
-  board($("big"),S.shots,o.ships,{marks:S.marks,pick:ph==="play"&&mode!=="m"?sel:null});
-  if(ph==="lost")o.ships.forEach(i=>$("big").children[i].classList.add("ship"));
+  board($("big"),S.shots,o.ships,{marks:S.marks,pick:ph==="play"&&mode!=="m"?sel:null,deep:mode==="d"});
+  if(ph==="lost")o.ships.forEach(i=>$("big").children[i+1].classList.add("ship"));
   board($("small"),o.shots,S.ships,{own:true});
   $("owntxt").textContent=`Jouw schepen: ${his} van 4 gevonden. Jij vond er ${mine} van 4.`;
   $("status").textContent=ph==="won"?"Gewonnen! Je vond alle vier de schepen.":ph==="lost"?"Verloren. Al je schepen zijn gevonden; die van de andere kleuren rood.":(note?note+" ":"")+(act?"Jij bent aan de beurt.":"De andere is aan de beurt.");
   const used=S.shots.some(s=>s[1]==="d");
   document.querySelectorAll("[data-m]").forEach(b=>{b.setAttribute("aria-pressed",b.dataset.m===mode);if(b.dataset.m==="d"){b.disabled=used;b.textContent=used?"Scan gebruikt":"Diepe scan";}});
-  const f=$("fire");f.disabled=!act||sel==null||mode==="m";
-  f.textContent=mode==="m"?"Tik punten aan om te markeren":!act?"Even wachten":sel==null?"Kies een punt":(mode==="d"?"Scan rond ":"Peil ")+CELLS[sel].name;
+  const done=mode==="p"&&S.shots.find(s=>s[0]===sel&&s[1]==="p");
+  const f=$("fire");f.disabled=!act||sel==null||mode==="m"||!!done;
+  f.textContent=mode==="m"?"Tik op een punt of op een 0":done?CELLS[sel].name+": "+say(result(done,o.ships)):!act?"Even wachten":sel==null?"Kies een punt":(mode==="d"?"Scan rond ":"Peil ")+CELLS[sel].name;
 }
 function tap(i){const ph=phase();if(full)return;
   if(ph==="place"){const k=S.ships.indexOf(i);if(k>=0)S.ships.splice(k,1);else if(S.ships.length<4)S.ships.push(i);save();render();}
   else if(ph==="play"){
-    if(mode==="m"){const k=S.marks.indexOf(i);k>=0?S.marks.splice(k,1):S.marks.push(i);save();}
-    else if(!S.shots.some(s=>s[0]===i&&(s[1]==="p"||mode==="d")))sel=i;
+    if(mode==="m"){const z=S.shots.filter(s=>s[0]===i&&result(s,opp().ships).n===0);
+      if(z.length||S.shots.some(s=>s[0]===i&&s[1]==="p")){const l=[...new Set(z.flatMap(s=>s[1]==="d"?[i,...RAYS[i].map(l=>l[0])]:RAYS[i].flat()))].filter(c=>c!==undefined&&!S.shots.some(s=>s[0]===c&&s[1]==="p"));
+        S.marks=l.every(c=>S.marks.includes(c))?S.marks.filter(c=>!l.includes(c)):[...new Set([...S.marks,...l])];save();render();return;}
+      const k=S.marks.indexOf(i);k>=0?S.marks.splice(k,1):S.marks.push(i);save();}
+    else sel=i;
     render();}}
 $("big").addEventListener("click",e=>{const g=e.target.closest("g.c");if(g&&S)tap(+g.dataset.i);});
-$("big").addEventListener("keydown",e=>{const g=e.target.closest("g.c");if(g&&S&&(e.key==="Enter"||e.key===" ")){e.preventDefault();const i=g.dataset.i;tap(+i);$("big").children[i].focus();}});
-$("fire").onclick=()=>{if(phase()!=="play"||!myTurn()||sel==null||mode==="m")return;
+$("big").addEventListener("keydown",e=>{const g=e.target.closest("g.c");if(g&&S&&(e.key==="Enter"||e.key===" ")){e.preventDefault();const i=+g.dataset.i;tap(i);$("big").children[i+1].focus();}});
+$("fire").onclick=()=>{if(phase()!=="play"||!myTurn()||sel==null||mode==="m"||(mode==="p"&&S.shots.some(s=>s[0]===sel&&s[1]==="p")))return;
   const o=opp(),s=[sel,mode],r=result(s,o.ships);S.shots.push(s);
-  note=(mode==="d"?"Diepe scan rond ":"")+CELLS[sel].name+": "+say(r)+".";sel=null;mode="p";
+  note=(mode==="d"?"Diepe scan rond ":"")+CELLS[sel].name+": "+say(r)+".";if(mode==="d")sel=null;mode="p";
   sound(r,found(S.shots,o.ships)===4);changed();};
 document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{mode=b.dataset.m;sel=null;render();});
 document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>play(b.dataset.s,3));
